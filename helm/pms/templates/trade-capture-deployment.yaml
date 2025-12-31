@@ -1,0 +1,122 @@
+{{- if .Values.tradeCapture.enabled }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pms.fullname" . }}-trade-capture
+  namespace: {{ .Values.namespaces.apps }}
+  labels:
+    {{- include "pms.labels" . | nindent 4 }}
+    app.kubernetes.io/component: trade-capture
+spec:
+  replicas: {{ .Values.tradeCapture.replicas }}
+  selector:
+    matchLabels:
+      {{- include "pms.selectorLabels" . | nindent 6 }}
+      app: trade-capture
+  template:
+    metadata:
+      labels:
+        {{- include "pms.selectorLabels" . | nindent 8 }}
+        app: trade-capture
+    spec:
+      {{- if .Values.tradeCapture.gracefulShutdown.enabled }}
+      terminationGracePeriodSeconds: {{ .Values.tradeCapture.gracefulShutdown.timeoutSeconds }}
+      {{- end }}
+      
+      {{- if .Values.tradeCapture.antiAffinity }}
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - weight: 100
+            podAffinityTerm:
+              labelSelector:
+                matchExpressions:
+                - key: app
+                  operator: In
+                  values:
+                  - trade-capture
+              topologyKey: kubernetes.io/hostname
+      {{- end }}
+      
+      initContainers:
+      - name: wait-for-postgres
+        image: busybox:1.36
+        command:
+        - sh
+        - -c
+        - |
+          until nc -z postgres.{{ .Values.namespaces.infra }} 5432; do
+            echo "Waiting for Postgres..."
+            sleep 2
+          done
+      - name: wait-for-kafka
+        image: busybox:1.36
+        command:
+        - sh
+        - -c
+        - |
+          until nc -z kafka.{{ .Values.namespaces.infra }} 19092; do
+            echo "Waiting for Kafka..."
+            sleep 2
+          done
+      
+      containers:
+      - name: trade-capture
+        image: "{{ .Values.global.imageRegistry }}/{{ .Values.tradeCapture.image.repository }}:{{ .Values.tradeCapture.image.tag }}"
+        imagePullPolicy: {{ .Values.global.imagePullPolicy }}
+        ports:
+        - containerPort: {{ .Values.tradeCapture.service.targetPort }}
+        env:
+        - name: SPRING_DATASOURCE_URL
+          value: "jdbc:postgresql://postgres.{{ .Values.namespaces.infra }}:5432/{{ .Values.postgresql.auth.database }}"
+        - name: SPRING_DATASOURCE_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: postgres-credentials
+              key: username
+        - name: SPRING_DATASOURCE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: postgres-credentials
+              key: password
+        - name: KAFKA_BOOTSTRAP_SERVERS
+          value: "kafka.{{ .Values.namespaces.infra }}:19092"
+        - name: APP_RABBIT_STREAM_HOST
+          value: "rabbitmq.{{ .Values.namespaces.infra }}"
+        - name: SCHEMA_REGISTRY_URL
+          value: "http://schema-registry.{{ .Values.namespaces.infra }}:8081"
+        {{- if .Values.tradeCapture.gracefulShutdown.enabled }}
+        - name: SPRING_LIFECYCLE_TIMEOUT_PER_SHUTDOWN_PHASE
+          value: "60s"
+        - name: SERVER_SHUTDOWN
+          value: "graceful"
+        {{- end }}
+        
+        resources:
+          {{- toYaml .Values.tradeCapture.resources | nindent 10 }}
+        
+        {{- if .Values.healthProbes.enabled }}
+        readinessProbe:
+          httpGet:
+            path: /actuator/health
+            port: {{ .Values.tradeCapture.service.targetPort }}
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        livenessProbe:
+          httpGet:
+            path: /actuator/health
+            port: {{ .Values.tradeCapture.service.targetPort }}
+          initialDelaySeconds: 60
+          periodSeconds: 30
+        {{- end }}
+        
+        {{- if .Values.tradeCapture.gracefulShutdown.enabled }}
+        lifecycle:
+          preStop:
+            exec:
+              command:
+              - /bin/sh
+              - -c
+              - sleep 15
+        {{- end }}
+{{- end }}

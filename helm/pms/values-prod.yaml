@@ -1,0 +1,55 @@
+# Production Environment Overrides
+global:
+  imageRegistry: niishantdev
+  imagePullPolicy: IfNotPresent
+  storageClass: gp3-encrypted  # AWS EBS
+
+postgresql:
+  persistence:
+    size: 100Gi
+  resources:
+    requests:
+      cpu: 2
+      memory: 4Gi
+    limits:
+      cpu: 4
+      memory: 8Gi
+
+kafka:
+  replicas: 3  # Multi-broker for prod
+  persistence:
+    enabled: true
+    size: 500Gi
+  resources:
+    requests:
+      cpu: 2
+      memory: 4Gi
+    limits:
+      cpu: 4
+      memory: 8Gi
+
+tradeCapture:
+  replicas: 5
+  antiAffinity: true
+  image:
+    tag: "0.0.1-SNAPSHOT"  # Specific version
+  service:
+    type: ClusterIP  # Use Ingress in prod
+  
+simulation:
+  replicas: 2
+  image:
+    tag: "0.0.1-SNAPSHOT"
+
+validation:
+  replicas: 3
+  image:
+    tag: "0.0.1-SNAPSHOT"
+
+# Enable autoscaling
+autoscaling:
+  enabled: true
+  tradeCapture:
+    minReplicas: 3
+    maxReplicas: 10
+    targetCPU: 70

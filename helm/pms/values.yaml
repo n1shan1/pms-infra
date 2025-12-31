@@ -1,0 +1,181 @@
+# PMS Helm Chart Values
+# Override these for different environments
+
+global:
+  imageRegistry: niishantdev
+  imagePullPolicy: IfNotPresent
+  storageClass: standard
+
+# Namespaces
+namespaces:
+  infra: pms-infra
+  apps: pms-apps
+
+# PostgreSQL Configuration
+postgresql:
+  enabled: true
+  replicas: 1
+  image:
+    repository: postgres
+    tag: "16"
+  auth:
+    username: pms
+    password: pms  # CHANGE IN PRODUCTION
+    database: pmsdb
+  persistence:
+    enabled: true
+    size: 5Gi
+  resources:
+    requests:
+      cpu: 1
+      memory: 1Gi
+    limits:
+      cpu: 2
+      memory: 2Gi
+
+# Redis Configuration
+redis:
+  enabled: true
+  image:
+    repository: redis
+    tag: "7-alpine"
+  persistence:
+    enabled: true
+    size: 10Gi
+  config:
+    maxmemory: "768Mi"
+    maxmemoryPolicy: "allkeys-lru"
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+# Kafka Configuration
+kafka:
+  enabled: true
+  image:
+    repository: confluentinc/cp-kafka
+    tag: "7.5.0"
+  replicas: 1
+  config:
+    retentionMs: 2592000000  # 30 days
+    segmentBytes: 1073741824  # 1GB
+  resources:
+    requests:
+      cpu: 1
+      memory: 2Gi
+    limits:
+      cpu: 2
+      memory: 4Gi
+
+# RabbitMQ Configuration
+rabbitmq:
+  enabled: true
+  image:
+    repository: rabbitmq
+    tag: "3.13-management"
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 1
+      memory: 2Gi
+
+# Schema Registry Configuration
+schemaRegistry:
+  enabled: true
+  image:
+    repository: confluentinc/cp-schema-registry
+    tag: "7.5.0"
+  resources:
+    requests:
+      cpu: 200m
+      memory: 512Mi
+    limits:
+      cpu: 500m
+      memory: 1Gi
+
+# Trade Capture Service
+tradeCapture:
+  enabled: true
+  image:
+    repository: pms-trade-capture
+    tag: latest
+  replicas: 3
+  service:
+    type: LoadBalancer
+    port: 80
+    targetPort: 8082
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2
+      memory: 2Gi
+  gracefulShutdown:
+    enabled: true
+    timeoutSeconds: 90
+  antiAffinity: true
+
+# Simulation Service
+simulation:
+  enabled: true
+  image:
+    repository: pms-simulation
+    tag: latest
+  replicas: 1
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 2
+      memory: 2Gi
+
+# Validation Service
+validation:
+  enabled: true
+  image:
+    repository: pms-validation
+    tag: latest
+  replicas: 2
+  resources:
+    requests:
+      cpu: 300m
+      memory: 512Mi
+    limits:
+      cpu: 800m
+      memory: 1Gi
+
+# Health Probes
+healthProbes:
+  enabled: true
+  postgres:
+    readiness:
+      initialDelaySeconds: 10
+      periodSeconds: 5
+    liveness:
+      initialDelaySeconds: 30
+      periodSeconds: 10
+  kafka:
+    readiness:
+      initialDelaySeconds: 30
+      periodSeconds: 10
+    liveness:
+      initialDelaySeconds: 60
+      periodSeconds: 30
+  redis:
+    readiness:
+      initialDelaySeconds: 5
+      periodSeconds: 5
+    liveness:
+      initialDelaySeconds: 15
+      periodSeconds: 10
+
+# Environment-specific overrides
+# Use values-dev.yaml, values-staging.yaml, values-prod.yaml

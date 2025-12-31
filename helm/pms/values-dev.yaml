@@ -1,0 +1,40 @@
+# Development Environment Overrides
+global:
+  imageRegistry: niishantdev
+  imagePullPolicy: Always  # Always pull latest in dev
+
+postgresql:
+  resources:
+    requests:
+      cpu: 500m
+      memory: 512Mi
+    limits:
+      cpu: 1
+      memory: 1Gi
+
+kafka:
+  resources:
+    requests:
+      cpu: 500m
+      memory: 1Gi
+    limits:
+      cpu: 1
+      memory: 2Gi
+
+tradeCapture:
+  replicas: 1  # Single replica for dev
+  antiAffinity: false
+  image:
+    tag: latest
+  service:
+    type: LoadBalancer
+
+simulation:
+  replicas: 1
+  image:
+    tag: latest
+
+validation:
+  replicas: 1
+  image:
+    tag: latest
